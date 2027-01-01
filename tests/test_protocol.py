@@ -1,10 +1,12 @@
 import socket
+import time
+from contextlib import suppress
 from dataclasses import replace
 from threading import Event
 
 import pytest
 
-from familiar import sim
+from familiar import server, sim
 from familiar.interfaces import (
     LISTEN_PIECE_BYTES,
     SPEAK_PIECE_BYTES,
@@ -68,7 +70,20 @@ def test_a_bad_token_cannot_be_set_on_either_end(token):
         )
 
 
-@pytest.mark.parametrize("url", ["computer.invalid", "ftp://computer.invalid", ""])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "",
+        "computer.invalid",
+        "ftp://computer.invalid",
+        "http://computer..invalid",
+        "http://computer invalid",
+        "http://computer.invalid\n",
+        "http://computer.invalid/caf\u00e9",
+        "http://computer.invalid:port",
+        f"http://{'a' * 64}.invalid",
+    ],
+)
 def test_a_bad_address_cannot_be_set(url):
     with pytest.raises(ValueError):
         Computer(url, "token")
@@ -250,3 +265,138 @@ def test_the_engines_are_only_used_through_the_interfaces():
     with sim.SimComputer(OtherSpeechToText(), OtherTextToSpeech()) as computer:
         assert RemoteSpeechToText(computer).transcribe([SILENCE]) == "1 pieces"
         assert len(list(RemoteTextToSpeech(computer).speak("Hello"))) == 1
+
+
+@pytest.mark.parametrize(
+    ("url", "address"),
+    [
+        ("http://[2001:db8::1]", ("2001:db8::1", 80)),
+        ("https://[2001:db8::1]", ("2001:db8::1", 443)),
+        ("http://[2001:db8::abcd]", ("2001:db8::abcd", 80)),
+        ("http://[2001:db8::1]:8080", ("2001:db8::1", 8080)),
+        ("http://computer.invalid", ("computer.invalid", 80)),
+    ],
+)
+def test_the_right_address_and_port_are_used(monkeypatch, url, address):
+    tried = []
+
+    def connect(to, *_):
+        tried.append(to)
+        raise OSError("no network in this test")
+
+    monkeypatch.setattr(socket, "create_connection", connect)
+    with pytest.raises(Unavailable):
+        RemoteSpeechToText(Computer(url, "token")).check()
+    assert tried == [address]
+
+
+@pytest.mark.parametrize("empty_at", [0, 1, 2])
+def test_an_empty_piece_of_speech_loses_nothing(empty_at):
+    class Engine(sim.SimTextToSpeech):
+        def speak(self, text):
+            pieces = sim.spoken(text, SPEAK_PIECE_BYTES)
+            pieces.insert(empty_at, b"")
+            yield from pieces
+
+    with sim.SimComputer(text_to_speech=Engine()) as computer:
+        pieces = RemoteTextToSpeech(computer).speak("hello there")
+        assert sim.text_in(pieces) == "hello there"
+
+
+def keep_sending(computer, data, pause, times):
+    """Send as a stranger until cut off. Returns whether that happened."""
+    port = int(computer.url.rsplit(":", 1)[1])
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
+        connection.sendall(b"POST /v1/transcribe HTTP/1.1\r\n\r\n")
+        try:
+            for _ in range(times):
+                connection.sendall(data)
+                time.sleep(pause)
+        except (BrokenPipeError, ConnectionResetError):
+            return True
+    return False
+
+
+def test_a_stranger_that_sends_slowly_is_cut_off(monkeypatch):
+    monkeypatch.setattr(server, "REFUSED_SECONDS", 0.2, raising=False)
+    with sim.SimComputer() as computer:
+        assert keep_sending(computer, b"x", pause=0.02, times=100)
+
+
+def test_a_stranger_that_sends_a_lot_is_cut_off(monkeypatch):
+    monkeypatch.setattr(server, "REFUSED_SECONDS", 60, raising=False)
+    with sim.SimComputer() as computer:
+        assert keep_sending(computer, bytes(16 * 1024), pause=0.01, times=50)
+
+
+class FailingSpeechToText(sim.SimSpeechToText):
+    def check(self):
+        raise FileNotFoundError("private words")
+
+    def transcribe(self, pieces):
+        raise FileNotFoundError("private words")
+
+
+class FailingTextToSpeech(sim.SimTextToSpeech):
+    def speak(self, text):
+        raise ConnectionResetError("private words")
+
+
+def test_an_engine_with_an_error_of_its_own_is_unavailable(caplog):
+    with sim.SimComputer(FailingSpeechToText(), FailingTextToSpeech()) as computer:
+        with pytest.raises(Unavailable, match="503"):
+            RemoteSpeechToText(computer).transcribe([SILENCE])
+        with pytest.raises(Unavailable, match="503"):
+            list(RemoteTextToSpeech(computer).speak("Hello"))
+        with pytest.raises(Unavailable, match="not ready"):
+            RemoteSpeechToText(computer).check()
+        RemoteTextToSpeech(computer).check()
+    assert "FileNotFoundError" in caplog.text
+    assert "ConnectionResetError" in caplog.text
+    assert "private words" not in caplog.text
+
+
+@pytest.mark.parametrize("kind", [BrokenPipeError, ConnectionResetError, OSError])
+def test_an_error_in_the_recording_is_not_blamed_on_the_computer(kind):
+    def recording():
+        yield SILENCE
+        raise kind("the recording failed")
+
+    with sim.SimComputer() as computer:
+        with pytest.raises(kind, match="the recording failed"):
+            RemoteSpeechToText(computer).transcribe(recording())
+
+
+class WrappingSpeechToText(sim.SimSpeechToText):
+    """Hides what went wrong, as an engine may."""
+
+    def transcribe(self, pieces):
+        try:
+            return super().transcribe(pieces)
+        except Exception as error:
+            raise Unavailable("something went wrong") from error
+
+
+class ForgivingSpeechToText(sim.SimSpeechToText):
+    """Makes do with the sound that did arrive."""
+
+    def transcribe(self, pieces):
+        with suppress(Exception):
+            list(pieces)
+        return "half a question"
+
+
+@pytest.mark.parametrize("engine", [WrappingSpeechToText, ForgivingSpeechToText])
+def test_an_engine_cannot_hide_that_the_request_was_bad(engine):
+    too_long = [SILENCE] * (MAX_SPEECH_BYTES // LISTEN_PIECE_BYTES + 1)
+    with sim.SimComputer(speech_to_text=engine()) as computer:
+        with pytest.raises(Unavailable, match="413"):
+            RemoteSpeechToText(computer).transcribe(too_long)
+        request = (
+            f"POST /v1/transcribe HTTP/1.1\r\nAuthorization: Bearer {computer.token}"
+            "\r\nTransfer-Encoding: chunked\r\n\r\n"
+        ).encode()
+        answer = send_raw(computer, request + b"not a size\r\n")
+        assert answer.startswith("HTTP/1.1 400")
+        cut_off = send_raw(computer, request + b"a00\r\n" + SILENCE + b"\r\n")
+        assert cut_off == ""

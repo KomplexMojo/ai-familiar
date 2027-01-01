@@ -115,7 +115,8 @@ class SpeechDetector(ABC):
         """Take the next microphone piece and report what it completed, if anything.
 
         END_OF_SPEECH comes once, about 0.7 s after someone who spoke goes quiet.
-        The wake phrase and "stop" do not count as speech here.
+        The wake phrase and "stop" do not count as speech here, and do not end it
+        either. Call `reset` after them to leave out what was said before.
         """
 
     @abstractmethod

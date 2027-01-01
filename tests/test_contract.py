@@ -141,6 +141,17 @@ def test_detector_ignores_silence_even_after_the_wake_word(detector, sound):
     assert heard(detector, sound("raven") + [SILENCE] * 30) == [Heard.WAKE]
 
 
+@pytest.mark.parametrize(
+    ("question", "event"),
+    [("what is a raven", Heard.WAKE), ("where is the bus stop", Heard.STOP)],
+)
+def test_detector_finds_the_end_of_speech_after_any_last_word(
+    detector, sound, question, event
+):
+    pieces = sound(question) + [SILENCE] * 30
+    assert heard(detector, pieces) == [event, Heard.END_OF_SPEECH]
+
+
 def test_detector_reset_forgets_speech(detector, sound):
     heard(detector, sound("what is this"))
     detector.reset()

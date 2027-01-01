@@ -5,7 +5,9 @@ It works with any speech engines that follow the interfaces, on any computer.
 
 import hmac
 import json
+import logging
 import re
+import time
 from collections.abc import Iterator
 from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -28,6 +30,13 @@ from familiar.protocol import (
 )
 
 MAX_SPEECH_BYTES = 60 * LISTEN_RATE * 2  # One minute
+
+# How much more to read from a raven, or from a stranger, after the answer
+ANSWERED_SECONDS = 10.0
+REFUSED_SECONDS = 1.0
+REFUSED_BYTES = 64 * 1024
+
+log = logging.getLogger(__name__)
 
 
 class SpeechServer(ThreadingHTTPServer):
@@ -61,6 +70,7 @@ class _Body:
         self._left = 0  # Bytes left in this chunk
         self._chunked = handler.headers.get("Transfer-Encoding", "") == "chunked"
         self._ended = False
+        self._error: Exception | None = None
         if not self._chunked:
             length = handler.headers.get("Content-Length", "")
             if not re.fullmatch("[0-9]{1,12}", length):
@@ -82,7 +92,20 @@ class _Body:
             raise _BadRequest(400)
         self._start(int(size[1], 16))
 
+    def check(self) -> None:
+        """Raise the error that reading ran into, in case an engine hid it."""
+        if self._error:
+            raise self._error
+
     def read(self, size: int) -> bytes:
+        self.check()
+        try:
+            return self._read(size)
+        except (_BadRequest, OSError) as error:
+            self._error = error
+            raise
+
+    def _read(self, size: int) -> bytes:
         data = b""
         while len(data) < size:
             if not self._left:
@@ -117,7 +140,9 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _handle(self, routes: dict) -> None:
         self.close_connection = True
-        with suppress(OSError):  # The raven hung up, which is how it cancels.
+        # Errors from the engines never get here as OSError, so this is the
+        # connection: the raven hung up, which is how it cancels.
+        with suppress(OSError):
             try:
                 given = self.headers.get("Authorization", "").encode()
                 if not hmac.compare_digest(given, self.server.authorization):
@@ -146,9 +171,19 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
         if self.command == "POST":
             # Closing while the raven still sends could destroy the answer.
-            left = MAX_SPEECH_BYTES
-            while left > 0 and (extra := self.rfile.read1(64 * 1024)):
-                left -= len(extra)
+            if status == 401:
+                self._read_rest(REFUSED_BYTES, REFUSED_SECONDS)
+            else:
+                self._read_rest(MAX_SPEECH_BYTES, ANSWERED_SECONDS)
+
+    def _read_rest(self, size: int, seconds: float) -> None:
+        end = time.monotonic() + seconds
+        while size > 0 and (left := end - time.monotonic()) > 0:
+            self.connection.settimeout(left)
+            extra = self.rfile.read1(size)
+            if not extra:
+                return
+            size -= len(extra)
 
     def _health(self) -> None:
         self._reply(
@@ -162,7 +197,13 @@ class _Handler(BaseHTTPRequestHandler):
     def _transcribe(self) -> None:
         body = _Body(self, MAX_SPEECH_BYTES)
         pieces = cut(body.read, LISTEN_PIECE_BYTES)
-        self._reply(200, {"text": self.server.speech_to_text.transcribe(pieces)})
+        try:
+            text = self.server.speech_to_text.transcribe(pieces)
+        except Exception as error:
+            body.check()
+            raise _unavailable(error) from error
+        body.check()
+        self._reply(200, {"text": text})
 
     def _speak(self) -> None:
         try:
@@ -171,7 +212,7 @@ class _Handler(BaseHTTPRequestHandler):
             raise _BadRequest(400) from None
         if not isinstance(text, str):
             raise _BadRequest(400)
-        pieces = self.server.text_to_speech.speak(text)
+        pieces = self._pieces(text)
         first = next(pieces, b"")  # An engine that fails here still gets a 503.
         self._start_reply(
             200,
@@ -182,6 +223,13 @@ class _Handler(BaseHTTPRequestHandler):
         )
         with suppress(Unavailable):  # No last chunk tells the raven it was cut off.
             self._send_pieces(first, pieces)
+
+    def _pieces(self, text: str) -> Iterator[bytes]:
+        try:
+            # An empty piece would look like the end of the speech.
+            yield from filter(None, self.server.text_to_speech.speak(text))
+        except Exception as error:
+            raise _unavailable(error) from error
 
     def _send_pieces(self, first: bytes, rest: Iterator[bytes]) -> None:
         if first:
@@ -194,9 +242,19 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(b"%x\r\n%b\r\n" % (len(data), data))
 
 
+def _unavailable(error: Exception) -> Unavailable:
+    """Turn any error from an engine into Unavailable."""
+    if isinstance(error, Unavailable):
+        return error
+    # Only the kind of error: its text could hold what was said.
+    log.error("a speech engine failed with %s", type(error).__name__)
+    return Unavailable("the speech engine failed")
+
+
 def _ready(service: Service) -> bool:
     try:
         service.check()
-    except Unavailable:
+    except Exception as error:
+        _unavailable(error)
         return False
     return True

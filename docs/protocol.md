@@ -54,6 +54,8 @@ counts as a failure.
 | 404 | No such request |
 | 503 | The speech engine is not working |
 
+After a 401 the computer stops listening within about a second.
+
 In the raven, a 401 becomes `Refused`. Everything else, including no answer at
 all, becomes `Unavailable`. It waits 1 second to connect and 8 seconds for an
 answer, unless told otherwise.

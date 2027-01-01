@@ -171,7 +171,7 @@ class SimSpeechDetector(_Breakable, SpeechDetector):
         self._work()
         word = word_in(piece).strip(".,!?").lower()
         if word in (WAKE_WORD, STOP_WORD):
-            self.reset()
+            self._quiet_ms = 0
             return Heard.WAKE if word == WAKE_WORD else Heard.STOP
         if word:
             self._speaking = True
@@ -260,6 +260,7 @@ def main() -> None:
     with SimComputer() as computer:
         for _ in _until(Heard.WAKE, microphone, detector):
             pass
+        detector.reset()
         print("Detector: heard the wake word")
         question = RemoteSpeechToText(computer).transcribe(
             _until(Heard.END_OF_SPEECH, microphone, detector)

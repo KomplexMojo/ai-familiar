@@ -56,10 +56,14 @@ class Computer:
 
     def __post_init__(self) -> None:
         authorization(self.token)
+        if not (self.url.isascii() and self.url.isprintable()) or " " in self.url:
+            raise ValueError("the address must be printable ASCII with no spaces")
         parts = urlsplit(self.url)
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError("the address must start with http:// or https://")
-        _ = parts.port  # Raises ValueError if it is not a port number
+        # These raise ValueError if the name or the port cannot be right.
+        parts.hostname.encode("idna")
+        _ = parts.port
 
     @contextmanager
     def request(
@@ -71,7 +75,9 @@ class Computer:
         """Send one request. Raises Unavailable unless the answer is 200."""
         parts = urlsplit(self.url)
         kind = HTTPSConnection if parts.scheme == "https" else HTTPConnection
-        connection = kind(parts.hostname, parts.port, timeout=self.connect_timeout)
+        # Without a port, http.client would look for one inside an IPv6 address.
+        port = kind.default_port if parts.port is None else parts.port
+        connection = kind(parts.hostname, port, timeout=self.connect_timeout)
         try:
             connection.connect()
             connection.sock.settimeout(self.reply_timeout)
@@ -119,6 +125,20 @@ class Computer:
             raise Unavailable(f"{service} is not ready on this computer")
 
 
+class _RecordingFailed(Exception):
+    def __init__(self, error: Exception) -> None:
+        super().__init__(error)
+        self.error = error
+
+
+def _record(pieces: Iterable[bytes]) -> Iterator[bytes]:
+    """Pass pieces on, and keep their errors apart from those of the connection."""
+    try:
+        yield from pieces
+    except Exception as error:
+        raise _RecordingFailed(error) from error
+
+
 class RemoteSpeechToText(SpeechToText):
     def __init__(self, computer: Computer) -> None:
         self.computer = computer
@@ -127,8 +147,11 @@ class RemoteSpeechToText(SpeechToText):
         self.computer.check("speech_to_text")
 
     def transcribe(self, pieces: Iterable[bytes]) -> str:
-        # iter() makes http.client send each piece by itself, as soon as it comes.
-        return self.computer.ask("POST", TRANSCRIBE, "text", str, iter(pieces))
+        # http.client sends each piece of a generator as soon as it comes.
+        try:
+            return self.computer.ask("POST", TRANSCRIBE, "text", str, _record(pieces))
+        except _RecordingFailed as failed:
+            raise failed.error from None
 
 
 class RemoteTextToSpeech(TextToSpeech):
