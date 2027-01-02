@@ -6,13 +6,13 @@ The order, the time limits and the settings are explained in docs/router.md.
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from enum import Enum
 from functools import partial
 from threading import Event, Thread
 from time import monotonic
 
 from familiar.chat import FreeOpenRouterModel, HomeModel
 from familiar.interfaces import LanguageModel, Message, Unavailable
+from familiar.lines import Line, NoAnswer
 from familiar.protocol import Computer
 
 CHECK_EVERY = 15.0
@@ -20,26 +20,6 @@ CHECK_SECONDS = 0.8  # Leaves room to say that everything is down within 1 s
 SKIP_SECONDS = 60.0
 
 log = logging.getLogger(__name__)
-
-
-class Line(Enum):
-    """What to say without an answer. Fixed texts, so they can be recorded."""
-
-    SORRY = "Sorry, I can't answer that just now."
-    ALL_DOWN = "I can't reach any of my computers right now."
-    CANT_TELL = "I can't tell from here."
-    MAY_PHOTO_LEAVE = (
-        "I can't tell from here. May I send the photo to a service outside your home?"
-    )
-    PRIVATE = "My home computers can't answer that, and I won't ask anyone else."
-
-
-class NoAnswer(Unavailable):
-    """No route gave an answer. Say `line`."""
-
-    def __init__(self, line: Line) -> None:
-        super().__init__(line.value)
-        self.line = line
 
 
 @dataclass(frozen=True, eq=False)
@@ -160,6 +140,11 @@ class Router(LanguageModel):
         self._stopped.set()
         self._checker.join()
 
+    @property
+    def has_models(self) -> bool:
+        """Whether any model is set up that could answer a spoken question."""
+        return bool(self._quick or self._hard)
+
     def check(self) -> None:
         """Raise Unavailable if no question can be answered now."""
         routes = list(filter(self._worth_trying, self._quick + self._hard))
@@ -222,7 +207,7 @@ class Router(LanguageModel):
                 log.info("%s: answered", route.name)
                 return answer
         if last_line is Line.ALL_DOWN and (reached or monotonic() >= end):
-            last_line = Line.SORRY
+            last_line = Line.CANNOT_THINK
         raise NoAnswer(last_line)
 
     def _down(self, route: _Route) -> bool:

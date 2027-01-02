@@ -9,7 +9,8 @@ from conversation import PIECE_S, Conversation
 
 from familiar import sim
 from familiar.interfaces import SPEAK_PIECE_BYTES, Unavailable
-from familiar.loop import ConversationLoop, Line, State
+from familiar.lines import Line
+from familiar.loop import ConversationLoop, State
 from familiar.protocol import Computer, RemoteSpeechToText, RemoteTextToSpeech
 
 IDLE, LISTENING, THINKING, SPEAKING = State

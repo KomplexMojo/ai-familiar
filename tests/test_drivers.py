@@ -2,7 +2,7 @@ import inspect
 
 import pytest
 
-from familiar import chat, drivers, engines, hearing, interfaces, sim
+from familiar import chat, drivers, engines, hearing, interfaces, sim, sound
 
 
 def classes(module):
@@ -18,9 +18,15 @@ INTERFACES = [
     for kind in classes(interfaces)
     if inspect.isabstract(kind) and kind is not interfaces.Service
 ]
-# These have real drivers, in engines.py, chat.py and hearing.py.
+# These have real drivers, in engines.py, chat.py, hearing.py and sound.py.
 SPEECH = (interfaces.SpeechToText, interfaces.TextToSpeech)
-BUILT = (*SPEECH, interfaces.LanguageModel, interfaces.SpeechDetector)
+BUILT = (
+    *SPEECH,
+    interfaces.LanguageModel,
+    interfaces.SpeechDetector,
+    interfaces.Microphone,
+    interfaces.Speaker,
+)
 NOT_BUILT = [kind for kind in INTERFACES if kind not in BUILT]
 
 
@@ -46,6 +52,11 @@ def test_the_ai_models_have_drivers():
     for driver in (chat.HomeModel, chat.FreeOpenRouterModel):
         assert issubclass(driver, interfaces.LanguageModel)
         assert not inspect.isabstract(driver)
+
+
+def test_the_microphone_and_the_speaker_have_drivers():
+    assert isinstance(sound.AlsaMicrophone(), interfaces.Microphone)
+    assert isinstance(sound.AlsaSpeaker(), interfaces.Speaker)
 
 
 def test_the_speech_detector_has_a_driver():

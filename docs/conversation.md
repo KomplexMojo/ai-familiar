@@ -40,7 +40,9 @@ after the last word.
 
 Any failure ends the conversation: the raven drops what it was doing, says one of
 these lines, and goes to idle. The lines are recordings kept in the raven, so they
-work with no network and no other computer.
+work with no network and no other computer. They are all in `src/familiar/lines.py`.
+The [router](router.md) chooses which one fits when no AI answered. The loop can't ask
+about photos or private questions yet, so those three are not said yet.
 
 | What happened | What it says |
 |---|---|
@@ -48,7 +50,11 @@ work with no network and no other computer.
 | The question had no end, or no words in it | I didn't catch a question. |
 | The microphone or the detector failed | My hearing is not working. |
 | Speech to text failed or could not be reached | I can't make out speech right now. |
-| No AI gave an answer | I can't get an answer right now. |
+| An AI was reached, but none gave an answer | I can't get an answer right now. |
+| No computer with an AI could be reached | I can't reach any of my computers right now. |
+| No home computer could answer a private question | My home computers can't answer that, and I won't ask anyone else. |
+| No AI could answer about a photo | I can't tell from here. |
+| The same, but an outside service might | I can't tell from here. May I send the photo to a service outside your home? |
 | Text to speech failed, even halfway through | I can't find my voice right now. |
 | The 25 seconds ran out, whatever it was waiting for | This is taking too long, so I gave up. |
 

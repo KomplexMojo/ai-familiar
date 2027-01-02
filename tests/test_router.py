@@ -6,7 +6,8 @@ from fake_ai import KEY, FakeAI
 
 from familiar import chat, router
 from familiar.interfaces import Message, Unavailable
-from familiar.router import Line, NoAnswer, Place, Router, router_from
+from familiar.lines import Line, NoAnswer
+from familiar.router import Place, Router, router_from
 from familiar.sim import SimLanguageModel
 
 QUESTION = [Message("user", "What is a raven?")]
@@ -108,12 +109,12 @@ def clock(monkeypatch):
         (
             {},
             [("server small", 3), ("laptop small", 3), ("openrouter small", 6)],
-            Line.SORRY,
+            Line.CANNOT_THINK,
         ),
         (
             {"hard": True},
             [("server large", 6), ("laptop large", 4), ("openrouter large", 4)],
-            Line.SORRY,
+            Line.CANNOT_THINK,
         ),
         (
             {"photo": PHOTO, "photo_may_leave_home": True},
@@ -203,7 +204,7 @@ def test_a_model_that_ignores_its_time_limit_is_left_behind(world):
     stuck = Event()
     world["server small"].answer = lambda *_, **__: stuck.wait(30)
     started = time.monotonic()
-    assert world.fails(timeout=0.3) is Line.SORRY
+    assert world.fails(timeout=0.3) is Line.CANNOT_THINK
     assert time.monotonic() - started < 1
     stuck.set()
 
@@ -230,7 +231,7 @@ def test_a_route_that_breaks_while_time_is_short_is_still_skipped(world):
 
 def test_a_check_cut_short_by_the_caller_says_nothing_about_the_computer(world):
     world.set("asleep", True, *HOME, "openrouter")
-    assert world.fails(timeout=0.05) is Line.SORRY
+    assert world.fails(timeout=0.05) is Line.CANNOT_THINK
     world.set("asleep", False, *HOME, "openrouter")
     assert world.ask() == "server small"
 
@@ -315,9 +316,9 @@ def test_a_computer_that_is_never_ready_is_logged_once(monkeypatch, caplog):
 
 def test_routes_skipped_for_a_recent_failure_are_not_called_unreachable(world):
     world.set("delay", 60, *HOME, "openrouter")
-    assert world.fails() is Line.SORRY
+    assert world.fails() is Line.CANNOT_THINK
     world.calls.clear()
-    assert world.fails() is Line.SORRY
+    assert world.fails() is Line.CANNOT_THINK
     assert world.calls == []
 
 
@@ -429,7 +430,7 @@ def test_the_whole_chain_over_real_connections(monkeypatch):
             openrouter.status = 429
             with pytest.raises(NoAnswer) as caught:
                 made.answer(QUESTION, timeout=20)
-            assert caught.value.line is Line.SORRY
+            assert caught.value.line is Line.CANNOT_THINK
 
 
 def test_a_photo_stays_home_over_real_connections(monkeypatch):

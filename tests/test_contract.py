@@ -4,10 +4,12 @@ To test a real driver, add it to the list of versions below. Each version is a
 function that returns a `with` block holding a working device or service.
 """
 
+import shutil
 from contextlib import contextmanager, nullcontext
 
 import pytest
 from fake_ai import KEY, FakeAI
+from fake_alsa import FakeAlsa
 
 from familiar import chat, sim
 from familiar.interfaces import (
@@ -20,6 +22,7 @@ from familiar.interfaces import (
 )
 from familiar.protocol import Computer, RemoteSpeechToText, RemoteTextToSpeech
 from familiar.router import Place, Router
+from familiar.sound import AlsaMicrophone, AlsaSpeaker
 
 SILENCE = bytes(LISTEN_PIECE_BYTES)
 
@@ -67,9 +70,46 @@ def router():
     return Router(server, Place("laptop"), Place("openrouter"))
 
 
-microphone = versions(sim=lambda: nullcontext(sim.SimMicrophone()))
-muted_microphone = versions(sim=sim_muted_microphone)
-speaker = versions(sim=lambda: nullcontext(sim.SimSpeaker()))
+@contextmanager
+def alsa_microphone(**options):
+    with FakeAlsa():
+        made = AlsaMicrophone(**options)
+        yield made
+        made.close()
+
+
+@contextmanager
+def alsa_speaker():
+    with FakeAlsa():
+        made = AlsaSpeaker()
+        yield made
+        made.stop()
+
+
+@contextmanager
+def null_device(kind):
+    """The real `arecord` and `aplay`, with the device that has no hardware."""
+    if not shutil.which("arecord"):
+        pytest.skip("alsa-utils is not installed")
+    made = kind("null")
+    yield made
+    made.close() if kind is AlsaMicrophone else made.stop()
+
+
+microphone = versions(
+    sim=lambda: nullcontext(sim.SimMicrophone()),
+    alsa=alsa_microphone,
+    alsa_null=lambda: null_device(AlsaMicrophone),
+)
+muted_microphone = versions(
+    sim=sim_muted_microphone,
+    alsa=lambda: alsa_microphone(is_muted=lambda: True),
+)
+speaker = versions(
+    sim=lambda: nullcontext(sim.SimSpeaker()),
+    alsa=alsa_speaker,
+    alsa_null=lambda: null_device(AlsaSpeaker),
+)
 camera = versions(sim=lambda: nullcontext(sim.SimCamera()))
 lights = versions(sim=lambda: nullcontext(sim.SimLights()))
 battery = versions(sim=lambda: nullcontext(sim.SimBattery()))
