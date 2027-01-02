@@ -79,6 +79,20 @@ def test_talk_before_the_wake_word_does_not_end_the_question(raven):
     assert raven.said == ANSWER
 
 
+@pytest.mark.parametrize("broken", [False, True])
+def test_the_wake_word_counts_just_as_it_finishes(broken):
+    first, second = Conversation(), Conversation()
+    first.language_model.broken = second.language_model.broken = broken
+    first.ask()
+    second.microphone.say("raven what are you")
+    while second.clock.now() < first.when(IDLE) - PIECE_S * 1.5:
+        second.step()
+    assert second.loop.state is SPEAKING
+    second.microphone.say("raven")
+    second.step()
+    assert second.loop.state is LISTENING
+
+
 @pytest.mark.parametrize("question", ["what is a raven", "where is the bus stop"])
 def test_a_question_may_hold_the_wake_word_or_stop(raven, question):
     raven.ask(question)
@@ -124,6 +138,32 @@ def test_the_25_seconds_cover_all_services_together(raven):
     raven.ask()
     assert raven.said.endswith(Line.TOO_SLOW.value)
     assert raven.language_model.timeouts == [pytest.approx(15, abs=PIECE_S)]
+
+
+def model_that_keeps_its_timeout(raven):
+    def answer(messages, *, timeout, photo=None):
+        if timeout <= 0:
+            raise ValueError("the timeout must be positive")
+        raven.clock.sleep(timeout)
+        raise Unavailable("out of time")
+
+    raven.language_model.answer = answer
+
+
+@pytest.mark.parametrize("used_before", [0.2, 24.99, 25, 25.05])
+def test_a_model_that_runs_out_of_time_was_too_slow(raven, used_before):
+    model_that_keeps_its_timeout(raven)
+    raven.speech_to_text.delay = used_before
+    raven.ask()
+    assert raven.said == f"Hmm. {Line.TOO_SLOW.value}"
+    assert 25 <= raven.when(SPEAKING) - raven.when(THINKING) <= 25 + PIECE_S
+
+
+def test_a_model_that_fails_before_the_deadline_was_not_too_slow(raven):
+    raven.language_model.broken = True
+    raven.language_model.delay = 24
+    raven.ask()
+    assert raven.said == f"Hmm. {Line.CANNOT_THINK.value}"
 
 
 def test_a_late_answer_does_not_disturb_the_next_conversation(raven):
@@ -433,6 +473,22 @@ def test_the_network_goes_while_it_speaks():
         raven.ask()
     assert raven.said.endswith(Line.CANNOT_SPEAK.value)
     assert raven.states[-2:] == [SPEAKING, IDLE]
+
+
+def test_a_computer_that_does_not_answer():
+    """The network gives up by itself, before the loop does."""
+    done = Event()
+
+    class Stuck(sim.SimSpeechToText):
+        def transcribe(self, pieces):
+            done.wait(10)
+            return super().transcribe(pieces)
+
+    with sim.SimComputer(speech_to_text=Stuck()) as computer:
+        raven = remote(Computer(computer.url, computer.token, reply_timeout=0.1))
+        raven.ask()
+        done.set()
+    assert raven.said == Line.CANNOT_UNDERSTAND.value
 
 
 def test_a_computer_that_does_not_know_the_raven():

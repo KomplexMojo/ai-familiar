@@ -27,6 +27,12 @@ Each question stands alone. The raven does not remember earlier ones yet.
 | 25 s of thinking | It gives up |
 | 25 s without the next piece of an answer it has begun | It gives up |
 
+These are the loop's own limits. A service may give up sooner, and then the raven
+says what that service could not do. Over the network, speech to text and text to
+speech give up after 1 second without a connection or 8 seconds without an answer
+or the next sound (see [the speech protocol](protocol.md)). So "This is taking too
+long" is for an AI that is slow, or for steps that are slow together.
+
 Thinking starts when the detector reports the end of the question, about 0.7 s
 after the last word.
 
@@ -44,7 +50,7 @@ work with no network and no other computer.
 | Speech to text failed or could not be reached | I can't make out speech right now. |
 | No AI gave an answer | I can't get an answer right now. |
 | Text to speech failed, even halfway through | I can't find my voice right now. |
-| Something took too long | This is taking too long, so I gave up. |
+| The 25 seconds ran out, whatever it was waiting for | This is taking too long, so I gave up. |
 
 Three cases are special:
 

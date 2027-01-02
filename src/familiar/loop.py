@@ -129,6 +129,8 @@ class ConversationLoop:
             piece = self._microphone.read()
             muted = self._microphone.muted
             heard = self._detector.hear(piece)
+            # First, so a wake word heard just as a turn finishes still counts.
+            self._drop_finished_turn()
             woken = heard is Heard.WAKE and self.state is State.IDLE
             stopped = heard is Heard.STOP and self._turn is not None
             if woken:
@@ -142,8 +144,10 @@ class ConversationLoop:
             if not self._said_cannot_hear:
                 self._said_cannot_hear = True
                 self._fail(Line.CANNOT_HEAR)
-            elif self._turn:
-                self._follow(self._turn)
+            else:
+                self._drop_finished_turn()
+                if self._turn:
+                    self._follow(self._turn)
             return
 
         if stopped:
@@ -173,15 +177,18 @@ class ConversationLoop:
     def _follow(self, turn: _Turn) -> None:
         since = turn.waiting_since
         waited = 0.0 if since is None else self._clock.now() - since
-        if turn.failure:
-            self._fail(turn.failure)
-        elif turn.done:
-            self._turn = None
-        elif waited >= GIVE_UP_AFTER_S:
+        # First, because a service that runs out of time also reports a failure.
+        if waited >= GIVE_UP_AFTER_S:
             self._fail(Line.TOO_SLOW)
+        elif turn.failure:
+            self._fail(turn.failure)
         elif waited >= HUM_AFTER_S and not turn.speaking and not turn.hummed:
             turn.hummed = True
             self._clock.start(lambda: self._hum(turn))
+
+    def _drop_finished_turn(self) -> None:
+        if self._turn and self._turn.done:
+            self._turn = None
 
     def _fail(self, line: Line) -> None:
         """Drop whatever was going on and say what went wrong."""
