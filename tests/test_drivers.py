@@ -2,7 +2,7 @@ import inspect
 
 import pytest
 
-from familiar import drivers, interfaces, sim
+from familiar import chat, drivers, interfaces, sim
 
 
 def classes(module):
@@ -18,6 +18,8 @@ INTERFACES = [
     for kind in classes(interfaces)
     if inspect.isabstract(kind) and kind is not interfaces.Service
 ]
+# The AI models have real drivers, in chat.py.
+NOT_BUILT = [kind for kind in INTERFACES if kind is not interfaces.LanguageModel]
 
 
 def test_the_interfaces_are_found():
@@ -25,14 +27,26 @@ def test_the_interfaces_are_found():
 
 
 @pytest.mark.parametrize("interface", INTERFACES)
-def test_every_interface_has_one_simulator_and_one_driver(interface):
-    for module in (sim, drivers):
-        found = [kind for kind in classes(module) if issubclass(kind, interface)]
-        assert len(found) == 1
-        found[0]()  # Fails if a method is missing.
+def test_every_interface_has_one_simulator(interface):
+    found = [kind for kind in classes(sim) if issubclass(kind, interface)]
+    assert len(found) == 1
+    found[0]()  # Fails if a method is missing.
 
 
-@pytest.mark.parametrize("interface", INTERFACES)
+def test_the_ai_models_have_drivers():
+    for driver in (chat.HomeModel, chat.FreeOpenRouterModel):
+        assert issubclass(driver, interfaces.LanguageModel)
+        assert not inspect.isabstract(driver)
+
+
+@pytest.mark.parametrize("interface", NOT_BUILT)
+def test_every_other_interface_has_one_driver_stub(interface):
+    found = [kind for kind in classes(drivers) if issubclass(kind, interface)]
+    assert len(found) == 1
+    found[0]()
+
+
+@pytest.mark.parametrize("interface", NOT_BUILT)
 def test_the_driver_stubs_say_they_are_not_built(interface):
     driver = next(k for k in classes(drivers) if issubclass(k, interface))()
     for name in interface.__abstractmethods__:

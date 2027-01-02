@@ -1,20 +1,20 @@
 """Stubs for the real drivers. Nothing here works yet.
 
+The drivers for the AI models are built: see `chat.py`.
+
 To build one, fill in its methods and add it next to its simulator in
 `tests/test_contract.py`, so the tests the simulator passes also run on it.
 """
 
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator
 
 from familiar.interfaces import (
     Battery,
     BatteryReading,
     Camera,
     Heard,
-    LanguageModel,
     Light,
     Lights,
-    Message,
     Microphone,
     Speaker,
     SpeechDetector,
@@ -95,18 +95,4 @@ class TextToSpeechDriver(TextToSpeech):
         raise NotImplementedError(NOT_BUILT)
 
     def speak(self, text: str) -> Iterator[bytes]:
-        raise NotImplementedError(NOT_BUILT)
-
-
-class LanguageModelDriver(LanguageModel):
-    def check(self) -> None:
-        raise NotImplementedError(NOT_BUILT)
-
-    def answer(
-        self,
-        messages: Sequence[Message],
-        *,
-        timeout: float,
-        photo: bytes | None = None,
-    ) -> str:
         raise NotImplementedError(NOT_BUILT)
