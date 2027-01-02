@@ -8,8 +8,8 @@ In phase 1 a Raspberry Pi 3 with 1 GB of memory is the only computer inside the
 raven. Speech and AI run on other computers. The plan is in
 [issue #1](https://github.com/KomplexMojo/ai-familiar/issues/1).
 
-**Status:** interfaces, simulators and the speech protocol only. The raven does
-not listen or speak yet.
+**Status:** interfaces, simulators, the speech protocol and the AI router only.
+The raven does not listen or speak yet.
 
 ## Run the simulator
 
@@ -33,9 +33,11 @@ There is no real sound or AI in it.
 | `sim.py` | A simulator for each one |
 | `drivers.py` | A stub for each real driver, to be filled in later |
 | `protocol.py`, `server.py` | The two ends of the [speech protocol](docs/protocol.md) |
+| `chat.py` | The AI models on the home computers and on OpenRouter |
+| `router.py` | The [router](docs/router.md), which chooses the AI that answers |
 
 `tests/test_contract.py` checks that a device or service behaves as its interface
-says. It runs on the simulators now and will run on the real drivers later.
+says. It runs on the simulators and on the drivers that are built.
 
 ## Checks
 

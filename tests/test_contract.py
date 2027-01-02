@@ -1,15 +1,15 @@
 """One set of tests for every version of a device or service.
 
-Only the simulators run here now. To test a real driver, add it to the list of
-versions below. Each version is a function that returns a `with` block holding a
-working device or service.
+To test a real driver, add it to the list of versions below. Each version is a
+function that returns a `with` block holding a working device or service.
 """
 
 from contextlib import contextmanager, nullcontext
 
 import pytest
+from fake_ai import KEY, FakeAI
 
-from familiar import sim
+from familiar import chat, sim
 from familiar.interfaces import (
     LISTEN_PIECE_BYTES,
     MAX_VOLUME,
@@ -18,7 +18,8 @@ from familiar.interfaces import (
     Light,
     Message,
 )
-from familiar.protocol import RemoteSpeechToText, RemoteTextToSpeech
+from familiar.protocol import Computer, RemoteSpeechToText, RemoteTextToSpeech
+from familiar.router import Place, Router
 
 SILENCE = bytes(LISTEN_PIECE_BYTES)
 
@@ -48,6 +49,24 @@ def sim_muted_microphone():
     return nullcontext(microphone)
 
 
+@contextmanager
+def home_model():
+    with FakeAI() as server:
+        yield chat.HomeModel(Computer(server.url, KEY), "small:3b")
+
+
+@contextmanager
+def openrouter_model():
+    with FakeAI() as server, pytest.MonkeyPatch.context() as patch:
+        patch.setattr(chat, "OPENROUTER_URL", server.url)
+        yield chat.FreeOpenRouterModel(KEY, "maker/model:free")
+
+
+def router():
+    server = Place("server", small=sim.SimLanguageModel())
+    return Router(server, Place("laptop"), Place("openrouter"))
+
+
 microphone = versions(sim=lambda: nullcontext(sim.SimMicrophone()))
 muted_microphone = versions(sim=sim_muted_microphone)
 speaker = versions(sim=lambda: nullcontext(sim.SimSpeaker()))
@@ -63,7 +82,12 @@ text_to_speech = versions(
     sim=lambda: nullcontext(sim.SimTextToSpeech()),
     sim_over_protocol=over_protocol(RemoteTextToSpeech),
 )
-language_model = versions(sim=lambda: nullcontext(sim.SimLanguageModel()))
+language_model = versions(
+    sim=lambda: nullcontext(sim.SimLanguageModel()),
+    home=home_model,
+    openrouter=openrouter_model,
+    router=router,
+)
 
 
 @pytest.fixture
