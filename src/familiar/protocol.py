@@ -72,7 +72,13 @@ class Computer:
         path: str,
         body: bytes | Iterable[bytes] | None = None,
     ) -> Iterator[HTTPResponse]:
-        """Send one request. Raises Unavailable unless the answer is 200."""
+        """Send one request. Raises Unavailable unless the answer is 200.
+
+        A body given as bytes is JSON. Anything else is sound.
+        """
+        headers = {"Authorization": authorization(self.token)}
+        if isinstance(body, bytes):
+            headers["Content-Type"] = "application/json"
         parts = urlsplit(self.url)
         kind = HTTPSConnection if parts.scheme == "https" else HTTPConnection
         # Without a port, http.client would look for one inside an IPv6 address.
@@ -86,7 +92,7 @@ class Computer:
                     method,
                     parts.path.rstrip("/") + path,
                     body,
-                    {"Authorization": authorization(self.token)},
+                    headers,
                 )
             except (BrokenPipeError, ConnectionResetError):
                 pass  # The computer may have answered before the end: read it.
@@ -107,11 +113,15 @@ class Computer:
         path: str,
         key: str,
         kind: type,
-        body: Iterable[bytes] | None = None,
+        body: bytes | Iterable[bytes] | None = None,
+        limit: int = MAX_JSON_BYTES,
     ) -> object:
-        """Send one request and return the value of `key` in its JSON answer."""
+        """Send one request and return the value of `key` in its JSON answer.
+
+        An answer of more than `limit` bytes counts as broken.
+        """
         with self.request(method, path, body) as reply:
-            data = reply.read(MAX_JSON_BYTES)
+            data = reply.read(limit)
         try:
             value = json.loads(data)[key]
         except (ValueError, KeyError, TypeError) as error:

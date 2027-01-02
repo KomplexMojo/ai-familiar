@@ -4,7 +4,7 @@ Simulated sound carries its words as text, one word per piece, so the simulated
 detector and speech-to-text can "hear" what was said. Set `broken = True` on any
 simulator to make it raise Unavailable.
 
-Run `python -m familiar.sim` to see one question go through all of them.
+Run `python -m familiar.sim` to see one conversation.
 """
 
 import secrets
@@ -32,6 +32,7 @@ from familiar.interfaces import (
     TextToSpeech,
     Unavailable,
 )
+from familiar.loop import ConversationLoop, Line, State
 from familiar.protocol import Computer, RemoteSpeechToText, RemoteTextToSpeech
 from familiar.server import SpeechServer
 
@@ -242,35 +243,34 @@ class SimComputer:
         self._server.server_close()
 
 
-def _until(
-    heard: Heard, microphone: Microphone, detector: SpeechDetector
-) -> Iterator[bytes]:
-    while True:
-        piece = microphone.read()
-        yield piece
-        if detector.hear(piece) is heard:
-            return
+def recordings() -> dict[Line, list[bytes]]:
+    """Return a simulated recording of every line the raven keeps on board."""
+    return {line: spoken(line.value, SPEAK_PIECE_BYTES) for line in Line}
 
 
 def main() -> None:
-    """Send one question straight through. The conversation loop is not built."""
-    microphone, detector, speaker = SimMicrophone(), SimSpeechDetector(), SimSpeaker()
+    """Have one conversation."""
+    microphone, speaker = SimMicrophone(), SimSpeaker()
     microphone.say("raven what are you")
     print("Simulated microphone: raven what are you")
     with SimComputer() as computer:
-        for _ in _until(Heard.WAKE, microphone, detector):
-            pass
-        detector.reset()
-        print("Detector: heard the wake word")
-        question = RemoteSpeechToText(computer).transcribe(
-            _until(Heard.END_OF_SPEECH, microphone, detector)
+        loop = ConversationLoop(
+            microphone=microphone,
+            detector=SimSpeechDetector(),
+            speaker=speaker,
+            speech_to_text=RemoteSpeechToText(computer),
+            language_model=SimLanguageModel(),
+            text_to_speech=RemoteTextToSpeech(computer),
+            recordings=recordings(),
         )
-        print(f"Simulated computer, speech to text: {question}")
-        answer = SimLanguageModel().answer([Message("user", question)], timeout=3)
-        for piece in RemoteTextToSpeech(computer).speak(answer):
-            speaker.play(piece)
-    speaker.wait()
+        state = None
+        while not (speaker.played and loop.state is State.IDLE):
+            if loop.state is not state:
+                state = loop.state
+                print(f"Raven: {state.value}")
+            loop.step()
     print(f"Simulated speaker: {text_in(speaker.played)}")
+    print("Raven: idle")
 
 
 if __name__ == "__main__":

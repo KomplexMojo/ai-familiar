@@ -8,8 +8,8 @@ In phase 1 a Raspberry Pi 3 with 1 GB of memory is the only computer inside the
 raven. Speech and AI run on other computers. The plan is in
 [issue #1](https://github.com/KomplexMojo/ai-familiar/issues/1).
 
-**Status:** interfaces, simulators and the speech protocol only. The raven does
-not listen or speak yet.
+**Status:** the conversation loop works with simulators only, and the AI router is
+built but not connected to it. The raven does not listen or speak yet.
 
 ## Run the simulator
 
@@ -22,7 +22,7 @@ pip install -e ".[dev]"
 python -m familiar.sim
 ```
 
-It sends one pretend question through every step, from microphone to speaker.
+It has one pretend conversation, from the wake word to the end of the answer.
 There is no real sound or AI in it.
 
 ## How it fits together
@@ -30,13 +30,16 @@ There is no real sound or AI in it.
 | File in `src/familiar` | What it holds |
 |---|---|
 | `interfaces.py` | What the raven needs from each device and service |
+| `loop.py` | The [conversation loop](docs/conversation.md): wake, listen, think, speak |
 | `sim.py` | A simulator for each one |
 | `drivers.py` | A stub for each real driver, to be filled in later |
 | `protocol.py`, `server.py` | The two ends of the [speech protocol](docs/protocol.md) |
 | `worker.py`, `engines.py` | The [speech worker](docs/worker.md), which runs on a home computer |
+| `chat.py` | The AI models on the home computers and on OpenRouter |
+| `router.py` | The [router](docs/router.md), which chooses the AI that answers |
 
 `tests/test_contract.py` checks that a device or service behaves as its interface
-says. It runs on the simulators now and will run on the real drivers later.
+says. It runs on the simulators and on the drivers that are built.
 
 ## Checks
 

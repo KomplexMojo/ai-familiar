@@ -1,22 +1,19 @@
 """Stubs for the real drivers. Nothing here works yet.
 
-The drivers for speech to text and text to speech are built: see `engines.py`.
+The drivers for speech are built, in `engines.py`, and so are those for the AI models,
+in `chat.py`.
 
 To build one, fill in its methods and add it next to its simulator in
 `tests/test_contract.py`, so the tests the simulator passes also run on it.
 """
-
-from collections.abc import Sequence
 
 from familiar.interfaces import (
     Battery,
     BatteryReading,
     Camera,
     Heard,
-    LanguageModel,
     Light,
     Lights,
-    Message,
     Microphone,
     Speaker,
     SpeechDetector,
@@ -75,18 +72,4 @@ class SpeechDetectorDriver(SpeechDetector):
         raise NotImplementedError(NOT_BUILT)
 
     def reset(self) -> None:
-        raise NotImplementedError(NOT_BUILT)
-
-
-class LanguageModelDriver(LanguageModel):
-    def check(self) -> None:
-        raise NotImplementedError(NOT_BUILT)
-
-    def answer(
-        self,
-        messages: Sequence[Message],
-        *,
-        timeout: float,
-        photo: bytes | None = None,
-    ) -> str:
         raise NotImplementedError(NOT_BUILT)

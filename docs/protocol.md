@@ -62,6 +62,4 @@ answer, unless told otherwise.
 
 ## Questions to the AI
 
-These are not part of this protocol. They go through the `LanguageModel`
-interface, whose driver comes with the router in
-[issue #7](https://github.com/KomplexMojo/ai-familiar/issues/7).
+These are not part of this protocol. See [the router](router.md).
