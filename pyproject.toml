@@ -13,6 +13,9 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
+# For the home computers only. sherpa-onnx 2 dropped espeak-ng, which this voice
+# needs to say words that are in no word list.
+worker = ["moonshine-voice==0.1.6", "numpy>=2,<3", "sherpa-onnx==1.13.8"]
 dev = ["pytest==9.2.0", "ruff==0.17.8"]
 
 [tool.pytest.ini_options]

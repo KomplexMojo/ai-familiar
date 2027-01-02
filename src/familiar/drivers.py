@@ -1,10 +1,12 @@
 """Stubs for the real drivers. Nothing here works yet.
 
+The drivers for speech to text and text to speech are built: see `engines.py`.
+
 To build one, fill in its methods and add it next to its simulator in
 `tests/test_contract.py`, so the tests the simulator passes also run on it.
 """
 
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Sequence
 
 from familiar.interfaces import (
     Battery,
@@ -18,8 +20,6 @@ from familiar.interfaces import (
     Microphone,
     Speaker,
     SpeechDetector,
-    SpeechToText,
-    TextToSpeech,
 )
 
 NOT_BUILT = "this driver is not built yet"
@@ -75,26 +75,6 @@ class SpeechDetectorDriver(SpeechDetector):
         raise NotImplementedError(NOT_BUILT)
 
     def reset(self) -> None:
-        raise NotImplementedError(NOT_BUILT)
-
-
-class SpeechToTextDriver(SpeechToText):
-    """The speech-to-text engine, which runs on the computer, not in the raven."""
-
-    def check(self) -> None:
-        raise NotImplementedError(NOT_BUILT)
-
-    def transcribe(self, pieces: Iterable[bytes]) -> str:
-        raise NotImplementedError(NOT_BUILT)
-
-
-class TextToSpeechDriver(TextToSpeech):
-    """The text-to-speech engine, which runs on the computer, not in the raven."""
-
-    def check(self) -> None:
-        raise NotImplementedError(NOT_BUILT)
-
-    def speak(self, text: str) -> Iterator[bytes]:
         raise NotImplementedError(NOT_BUILT)
 
 
