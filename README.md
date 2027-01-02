@@ -9,7 +9,8 @@ raven. Speech and AI run on other computers. The plan is in
 [issue #1](https://github.com/KomplexMojo/ai-familiar/issues/1).
 
 **Status:** the conversation loop works with simulators only, and the AI router is
-built but not connected to it. The raven does not listen or speak yet.
+built but not connected to it. The speech detector works on recorded clips. The raven
+does not listen or speak yet.
 
 ## Run the simulator
 
@@ -31,6 +32,7 @@ There is no real sound or AI in it.
 |---|---|
 | `interfaces.py` | What the raven needs from each device and service |
 | `loop.py` | The [conversation loop](docs/conversation.md): wake, listen, think, speak |
+| `hearing.py` | The [speech detector](docs/hearing.md): wake phrase, "stop" and end of speech |
 | `sim.py` | A simulator for each one |
 | `drivers.py` | A stub for each real driver, to be filled in later |
 | `protocol.py`, `server.py` | The two ends of the [speech protocol](docs/protocol.md) |
@@ -67,6 +69,8 @@ Only [`.env.example`](.env.example) is tracked.
 
 ## Licence
 
-[MIT](LICENSE). The speech worker uses
+[MIT](LICENSE). The models in `src/familiar/models` are under the
+[Apache License 2.0](src/familiar/models/LICENSE), and the test clips have
+[their own terms](tests/clips/README.md). The speech worker uses
 [espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3.0), which comes inside
 sherpa-onnx. It runs only on the home computers and is not included here.

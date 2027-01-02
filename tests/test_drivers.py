@@ -2,7 +2,7 @@ import inspect
 
 import pytest
 
-from familiar import chat, drivers, engines, interfaces, sim
+from familiar import chat, drivers, engines, hearing, interfaces, sim
 
 
 def classes(module):
@@ -18,9 +18,9 @@ INTERFACES = [
     for kind in classes(interfaces)
     if inspect.isabstract(kind) and kind is not interfaces.Service
 ]
-# These have real drivers: speech in engines.py, the AI models in chat.py.
-SPEECH = [interfaces.SpeechToText, interfaces.TextToSpeech]
-BUILT = [*SPEECH, interfaces.LanguageModel]
+# These have real drivers, in engines.py, chat.py and hearing.py.
+SPEECH = (interfaces.SpeechToText, interfaces.TextToSpeech)
+BUILT = (*SPEECH, interfaces.LanguageModel, interfaces.SpeechDetector)
 NOT_BUILT = [kind for kind in INTERFACES if kind not in BUILT]
 
 
@@ -46,6 +46,11 @@ def test_the_ai_models_have_drivers():
     for driver in (chat.HomeModel, chat.FreeOpenRouterModel):
         assert issubclass(driver, interfaces.LanguageModel)
         assert not inspect.isabstract(driver)
+
+
+def test_the_speech_detector_has_a_driver():
+    assert issubclass(hearing.LocalSpeechDetector, interfaces.SpeechDetector)
+    assert not inspect.isabstract(hearing.LocalSpeechDetector)
 
 
 @pytest.mark.parametrize("interface", NOT_BUILT)

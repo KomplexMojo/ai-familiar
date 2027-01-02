@@ -1,7 +1,7 @@
 """Stubs for the real drivers. Nothing here works yet.
 
-The drivers for speech are built, in `engines.py`, and so are those for the AI models,
-in `chat.py`.
+The other drivers are built: the speech engines in `engines.py`, the AI models in
+`chat.py` and the speech detector in `hearing.py`.
 
 To build one, fill in its methods and add it next to its simulator in
 `tests/test_contract.py`, so the tests the simulator passes also run on it.
@@ -11,12 +11,10 @@ from familiar.interfaces import (
     Battery,
     BatteryReading,
     Camera,
-    Heard,
     Light,
     Lights,
     Microphone,
     Speaker,
-    SpeechDetector,
 )
 
 NOT_BUILT = "this driver is not built yet"
@@ -64,12 +62,4 @@ class LightsDriver(Lights):
 
 class BatteryDriver(Battery):
     def read(self) -> BatteryReading:
-        raise NotImplementedError(NOT_BUILT)
-
-
-class SpeechDetectorDriver(SpeechDetector):
-    def hear(self, piece: bytes) -> Heard | None:
-        raise NotImplementedError(NOT_BUILT)
-
-    def reset(self) -> None:
         raise NotImplementedError(NOT_BUILT)
