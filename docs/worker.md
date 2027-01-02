@@ -17,7 +17,7 @@ GPL-3.0. It turns words into sounds for Kokoro.
 - Linux on an x86 or ARM processor, or a Mac with Apple silicon and macOS 15 or
   newer. Moonshine has no version for Intel Macs.
 - Python 3.11 to 3.14.
-- About 450 MB of disk space for the models, and 1 GB of free memory.
+- About 450 MB of disk space for the models, and 1.2 GB of free memory.
 
 ## Set up
 
@@ -70,6 +70,8 @@ It saves no sound and no text, and keeps no record of requests.
 | Computer | Engines loaded | Most memory used | 1 s of speech: to say | to understand |
 |---|---|---|---|---|
 | Cloud Linux machine, 4 threads at 2.1 GHz | 804 MB | 1006 MB | 0.96 s | 0.52 s |
+| GitHub's Linux machine | 818 MB | 997 MB | 0.77 s | 0.46 s |
+| GitHub's Mac (macOS 26, Apple silicon) | 970 MB | 1127 MB | 0.77 s | 0.26 s |
 
 A computer that needs more than 1 second to say 1 second of speech leaves gaps
 between sentences.
