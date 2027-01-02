@@ -1,7 +1,6 @@
 import subprocess
 import sys
 import time
-from io import BytesIO
 
 import pytest
 from fake_ai import KEY, FakeAI
@@ -10,7 +9,6 @@ from fake_alsa import FakeAlsa
 from familiar import raven, sim
 from familiar.interfaces import SPEAK_PIECE_BYTES, Unavailable
 from familiar.lines import Line, NoAnswer
-from familiar.protocol import cut
 from familiar.raven import SettingsError, parts_from, record_lines, run
 
 

@@ -1,8 +1,9 @@
 """What the raven needs from its devices and services.
 
-Every interface here has a simulator in `sim.py`. The drivers for the
-microphone and the speaker are in `sound.py`, the speech detector is in `hearing.py`,
-the AI models are in `chat.py`, and all others are in `drivers.py`. Calls block until
+Every interface here has a simulator in `sim.py`. The drivers for the microphone and
+the speaker are in `sound.py`, the speech detector is in `hearing.py`, the speech
+engines are in `engines.py`, the AI models are in `chat.py`, and all others are in
+`drivers.py`. Calls block until
 they are done. They raise `Unavailable` when something does not work, never an error
 that belongs to one device or library.
 

@@ -21,7 +21,7 @@ before the start with `set -a; . ./.env; set +a`.
 | `MICROPHONE_DEVICE` | A device that `arecord -L` lists | You type the questions |
 | `SPEAKER_DEVICE` | A device that `aplay -L` lists | The answers are printed |
 | `SPEAKER_VOLUME` | 0 to 10 | 7 |
-| `SPEECH_URL`, `SPEECH_TOKEN` | The computer that turns speech into text and back | See below |
+| `SPEECH_URL`, `SPEECH_TOKEN` | The address and token of the [speech worker](worker.md) | See below |
 
 The AI models have their own settings: see [the router](router.md). Without any, a
 simulated AI repeats the question.

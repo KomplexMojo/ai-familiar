@@ -22,6 +22,30 @@ jobs:
       - run: ruff format --check .
       - run: pytest
 
+  speech-worker:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      SPEECH_WORKER_MODELS: ${{ github.workspace }}/.models
+      TEST_REAL_SPEECH: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        with:
+          path: .models
+          key: models-${{ runner.os }}-${{ hashFiles('src/familiar/worker.py', 'pyproject.toml') }}
+      - run: pip install -e ".[dev,worker]"
+      - run: python -m familiar.worker download
+      - run: pytest tests/test_worker.py
+      - run: python tests/speech_samples.py
+
   secret-scan:
     runs-on: ubuntu-latest
     steps:

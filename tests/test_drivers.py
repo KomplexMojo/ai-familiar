@@ -2,7 +2,7 @@ import inspect
 
 import pytest
 
-from familiar import chat, drivers, hearing, interfaces, sim, sound
+from familiar import chat, drivers, engines, hearing, interfaces, sim, sound
 
 
 def classes(module):
@@ -18,8 +18,10 @@ INTERFACES = [
     for kind in classes(interfaces)
     if inspect.isabstract(kind) and kind is not interfaces.Service
 ]
-# These have real drivers, in chat.py, hearing.py and sound.py.
+# These have real drivers, in engines.py, chat.py, hearing.py and sound.py.
+SPEECH = (interfaces.SpeechToText, interfaces.TextToSpeech)
 BUILT = (
+    *SPEECH,
     interfaces.LanguageModel,
     interfaces.SpeechDetector,
     interfaces.Microphone,
@@ -37,6 +39,13 @@ def test_every_interface_has_one_simulator(interface):
     found = [kind for kind in classes(sim) if issubclass(kind, interface)]
     assert len(found) == 1
     found[0]()  # Fails if a method is missing.
+
+
+@pytest.mark.parametrize("interface", SPEECH)
+def test_every_speech_engine_has_one_driver(interface):
+    found = [kind for kind in classes(engines) if issubclass(kind, interface)]
+    assert len(found) == 1
+    assert not inspect.isabstract(found[0])
 
 
 def test_the_ai_models_have_drivers():
