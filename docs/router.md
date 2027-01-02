@@ -51,7 +51,7 @@ happens when a question comes in, unless the question is private.
 ## When nothing answers
 
 `answer` raises `NoAnswer`, a kind of `Unavailable`. Its `line` is what to say.
-There are five fixed lines, so they can be recorded: text to speech may be down
+The lines are fixed, in `src/familiar/lines.py`, so they can be recorded: text to speech may be down
 too.
 
 `Line.MAY_PHOTO_LEAVE` is a question. After a spoken yes, call `answer` again with

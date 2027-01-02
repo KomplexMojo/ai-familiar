@@ -26,6 +26,7 @@ from familiar.interfaces import (
     SpeechToText,
     TextToSpeech,
 )
+from familiar.lines import Line, NoAnswer
 
 HUM_AFTER_S = 2.0
 GIVE_UP_AFTER_S = 25.0
@@ -39,19 +40,6 @@ class State(Enum):
     LISTENING = "listening"
     THINKING = "thinking"
     SPEAKING = "speaking"
-
-
-class Line(Enum):
-    """What the raven says from a recording, so it needs no other computer."""
-
-    HUM = "Hmm."
-    MICROPHONE_OFF = "My microphone is off."
-    NOT_HEARD = "I didn't catch a question."
-    CANNOT_HEAR = "My hearing is not working."
-    CANNOT_UNDERSTAND = "I can't make out speech right now."
-    CANNOT_THINK = "I can't get an answer right now."
-    CANNOT_SPEAK = "I can't find my voice right now."
-    TOO_SLOW = "This is taking too long, so I gave up."
 
 
 class Clock:
@@ -138,10 +126,10 @@ class ConversationLoop:
             if woken or stopped:
                 self._detector.reset()
         except Exception as error:
-            _log_failure("hearing", error)
             self._clock.sleep(PIECE_MS / 1000)
             # Say it once, not for as long as it lasts.
             if not self._said_cannot_hear:
+                _log_failure("hearing", error)
                 self._said_cannot_hear = True
                 self._fail(Line.CANNOT_HEAR)
             else:
@@ -251,7 +239,8 @@ class ConversationLoop:
             turn.done = True
         except Exception as error:
             _log_failure("answering", error)
-            turn.failure = failure
+            # The router knows better why there is no answer.
+            turn.failure = error.line if isinstance(error, NoAnswer) else failure
 
     def _hum(self, turn: _Turn) -> None:
         try:

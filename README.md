@@ -8,11 +8,10 @@ In phase 1 a Raspberry Pi 3 with 1 GB of memory is the only computer inside the
 raven. Speech and AI run on other computers. The plan is in
 [issue #1](https://github.com/KomplexMojo/ai-familiar/issues/1).
 
-**Status:** the conversation loop works with simulators only, and the AI router is
-built but not connected to it. The speech detector works on recorded clips. The raven
-does not listen or speak yet.
+**Status:** one command starts the whole raven, with simulators for the parts you don't
+have. It has not been tried with a real microphone and speaker yet.
 
-## Run the simulator
+## Run it
 
 You need Python 3.11 or newer. No hardware is needed.
 
@@ -20,19 +19,23 @@ You need Python 3.11 or newer. No hardware is needed.
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m familiar.sim
+python -m familiar
 ```
 
-It has one pretend conversation, from the wake word to the end of the answer.
-There is no real sound or AI in it.
+Type a question and it answers. Without settings there is no real sound or AI in it.
+[Running the raven](docs/raven.md) explains how to add the real parts one by one.
+`python -m familiar.sim` holds one pretend conversation by itself.
 
 ## How it fits together
 
 | File in `src/familiar` | What it holds |
 |---|---|
 | `interfaces.py` | What the raven needs from each device and service |
+| `raven.py` | Starts [the whole raven](docs/raven.md) from the settings |
 | `loop.py` | The [conversation loop](docs/conversation.md): wake, listen, think, speak |
 | `hearing.py` | The [speech detector](docs/hearing.md): wake phrase, "stop" and end of speech |
+| `lines.py` | The fixed lines it says when it has no answer |
+| `sound.py` | The [real microphone and speaker](docs/raven.md) |
 | `sim.py` | A simulator for each one |
 | `drivers.py` | A stub for each real driver, to be filled in later |
 | `protocol.py`, `server.py` | The two ends of the [speech protocol](docs/protocol.md) |

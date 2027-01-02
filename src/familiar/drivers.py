@@ -1,7 +1,7 @@
 """Stubs for the real drivers. Nothing here works yet.
 
-The drivers for the AI models and the speech detector are built: see `chat.py` and
-`hearing.py`.
+The microphone and the speaker are built, in `sound.py`. So are the speech detector, in
+`hearing.py`, and the AI models, in `chat.py`.
 
 To build one, fill in its methods and add it next to its simulator in
 `tests/test_contract.py`, so the tests the simulator passes also run on it.
@@ -15,40 +15,11 @@ from familiar.interfaces import (
     Camera,
     Light,
     Lights,
-    Microphone,
-    Speaker,
     SpeechToText,
     TextToSpeech,
 )
 
 NOT_BUILT = "this driver is not built yet"
-
-
-class MicrophoneDriver(Microphone):
-    @property
-    def muted(self) -> bool:
-        raise NotImplementedError(NOT_BUILT)
-
-    def read(self) -> bytes:
-        raise NotImplementedError(NOT_BUILT)
-
-
-class SpeakerDriver(Speaker):
-    @property
-    def volume(self) -> int:
-        raise NotImplementedError(NOT_BUILT)
-
-    def set_volume(self, level: int) -> None:
-        raise NotImplementedError(NOT_BUILT)
-
-    def play(self, piece: bytes) -> None:
-        raise NotImplementedError(NOT_BUILT)
-
-    def wait(self) -> None:
-        raise NotImplementedError(NOT_BUILT)
-
-    def stop(self) -> None:
-        raise NotImplementedError(NOT_BUILT)
 
 
 class CameraDriver(Camera):

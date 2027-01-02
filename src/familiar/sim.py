@@ -32,7 +32,8 @@ from familiar.interfaces import (
     TextToSpeech,
     Unavailable,
 )
-from familiar.loop import ConversationLoop, Line, State
+from familiar.lines import Line
+from familiar.loop import ConversationLoop, State
 from familiar.protocol import Computer, RemoteSpeechToText, RemoteTextToSpeech
 from familiar.server import SpeechServer
 
