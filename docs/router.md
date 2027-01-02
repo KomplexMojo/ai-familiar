@@ -8,15 +8,24 @@ It runs in the raven and chooses which AI answers. The code is
 | Need | First | Then | Then | Last |
 |---|---|---|---|---|
 | Quick question | Home server, small, 3 s | Laptop, small, 3 s | OpenRouter, small, 6 s | An apology |
-| Harder question | Stronger computer, large, 8 s | The other, large, 8 s | OpenRouter, large, 10 s | Claude plan if given, 20 s, then an apology |
-| Photo | Stronger computer, vision, 10 s | The other, vision, 10 s | OpenRouter, vision, 12 s, only after a spoken yes | "I can't tell from here" |
-| Private | Stronger computer, 8 s | The other, 8 s | – | Refuses |
+| Harder question | Stronger computer, large, 6 s | The other, large, 4 s | OpenRouter, large, 4 s | Claude plan if given, 5 s, then an apology |
+| Photo | Stronger computer, vision, 7 s | The other, vision, 6 s | OpenRouter, vision, 6 s, only after a spoken yes | "I can't tell from here" |
+| Private | Stronger computer, large or vision, 8 s | The other, large or vision, 8 s | – | Refuses |
 
-These are starting values, to tune in the bench tests. A route without a model is
-left out. The caller's own time limit covers all routes together, and cuts the
-last one short if needed.
+These are starting values, to tune in the bench tests
+([issue #22](https://github.com/KomplexMojo/ai-familiar/issues/22)). The steps of
+one need, with the checks below, take at most about 20 seconds. The conversation
+gives up after 25, and turning speech into text and back needs some of that.
 
-The caller says what kind of question it is:
+A route without a model is left out. The caller's own time limit covers all routes
+together, and cuts a route short if needed.
+
+An answer is at most 150 tokens, about 45 seconds of speech. A longer one is cut
+off. Models that reason before they answer may use that up and say nothing, so
+choose ones that don't, or switch it off in the model server.
+
+The caller says what kind of question it is. Without that, it is quick and not
+private:
 
 ```python
 with router_from(os.environ) as router:
@@ -33,7 +42,8 @@ with router_from(os.environ) as router:
 - Each question also starts a check of every place it may go to, all at once. A
   place that does not pass within 0.8 seconds is not asked. So a computer that
   just fell asleep, or everything being down, costs less than a second.
-- A route that was asked and failed is skipped for 60 seconds.
+- A route that was asked and failed is skipped for 60 seconds, unless it only ran
+  out of time because the caller had little left.
 
 Checking OpenRouter only opens a connection. It sends no question and no key. It
 happens when a question comes in, unless the question is private.

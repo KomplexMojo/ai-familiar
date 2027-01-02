@@ -21,6 +21,9 @@ FREE_MODEL = re.compile(r"[\w.-]+/[\w.-]+:free", re.ASCII)
 # OpenRouter must refuse the request itself if it would cost more than this.
 NOTHING = {"prompt": 0, "completion": 0, "request": 0, "image": 0}
 CONNECT_SECONDS = 1.0
+MAX_TOKENS = 150  # About 110 words, or 45 seconds of speech
+# Model lists and hidden reasoning can be long. This only protects the memory.
+MAX_REPLY_BYTES = 1024 * 1024
 
 
 class _ChatModel(LanguageModel):
@@ -38,7 +41,12 @@ class _ChatModel(LanguageModel):
                 {"type": "text", "text": messages[-1].text},
                 {"type": "image_url", "image_url": {"url": url}},
             ]
-        return {"model": self._model, "messages": sent, "stream": False}
+        return {
+            "model": self._model,
+            "messages": sent,
+            "stream": False,
+            "max_tokens": MAX_TOKENS,
+        }
 
     def answer(
         self,
@@ -53,7 +61,9 @@ class _ChatModel(LanguageModel):
             reply_timeout=timeout,
         )
         body = json.dumps(self._request(messages, photo)).encode()
-        choices = server.ask("POST", "/chat/completions", "choices", list, body)
+        choices = server.ask(
+            "POST", "/chat/completions", "choices", list, body, MAX_REPLY_BYTES
+        )
         try:
             text = choices[0]["message"]["content"]
             failed = choices[0].get("finish_reason") == "error"
@@ -74,7 +84,7 @@ class HomeModel(_ChatModel):
         super().__init__(computer, model)
 
     def check(self) -> None:
-        self._server.ask("GET", "/models", "data", list)
+        self._server.ask("GET", "/models", "data", list, limit=MAX_REPLY_BYTES)
 
 
 class FreeOpenRouterModel(_ChatModel):

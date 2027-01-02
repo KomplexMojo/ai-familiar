@@ -12,11 +12,12 @@ def says(text, **extra):
 
 
 class FakeAI:
-    """Use it in a `with` block. Set `status` and `reply` to change its answer."""
+    """Use it in a `with` block. Set the rest to change its answers."""
 
     def __init__(self):
         self.status = 200
         self.reply = says("Nevermore.")
+        self.models = []
         self.requests = []  # (path, headers, JSON body or None)
 
     def __enter__(self):
@@ -28,7 +29,7 @@ class FakeAI:
 
             def do_GET(self):
                 fake.requests.append((self.path, self.headers, None))
-                self._send(200, {"data": []})
+                self._send(200, {"data": fake.models})
 
             def do_POST(self):
                 body = self.rfile.read(int(self.headers["Content-Length"]))

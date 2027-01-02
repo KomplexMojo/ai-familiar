@@ -43,7 +43,15 @@ def test_a_question_is_sent_in_the_shared_format(server, home):
             {"role": "user", "content": "What is this?"},
         ],
         "stream": False,
+        "max_tokens": 150,
     }
+
+
+def test_a_long_model_list_and_hidden_reasoning_are_no_problem(server, home):
+    server.models = [{"id": f"model-{number}"} for number in range(5000)]
+    home.check()
+    server.reply["choices"][0]["message"]["reasoning"] = "Hmm. " * 20_000
+    assert home.answer(QUESTION, timeout=3) == "Nevermore."
 
 
 def test_a_photo_goes_with_the_last_message(server, home):

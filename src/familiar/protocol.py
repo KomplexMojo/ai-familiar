@@ -114,10 +114,14 @@ class Computer:
         key: str,
         kind: type,
         body: bytes | Iterable[bytes] | None = None,
+        limit: int = MAX_JSON_BYTES,
     ) -> object:
-        """Send one request and return the value of `key` in its JSON answer."""
+        """Send one request and return the value of `key` in its JSON answer.
+
+        An answer of more than `limit` bytes counts as broken.
+        """
         with self.request(method, path, body) as reply:
-            data = reply.read(MAX_JSON_BYTES)
+            data = reply.read(limit)
         try:
             value = json.loads(data)[key]
         except (ValueError, KeyError, TypeError) as error:

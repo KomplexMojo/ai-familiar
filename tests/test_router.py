@@ -18,8 +18,9 @@ HOME = ("server", "laptop")
 class Model(SimLanguageModel):
     """Notes each call. `asleep` makes it hang, as a sleeping computer does."""
 
-    def __init__(self, name, calls):
+    def __init__(self, name, calls, delay=0.0):
         self.name = name
+        self.delay = delay
         self.calls = calls
         self.asleep = False
         self.checks = 0
@@ -50,13 +51,11 @@ class World:
             for place in (*HOME, "openrouter")
             for size in SIZES
         }
-        self.router = Router(
-            *(
-                Place(place, **{size: self[f"{place} {size}"] for size in SIZES})
-                for place in (*HOME, "openrouter")
-            ),
-            **options,
-        )
+        self.places = [
+            Place(place, **{size: self[f"{place} {size}"] for size in SIZES})
+            for place in (*HOME, "openrouter")
+        ]
+        self.router = Router(*self.places, **options)
 
     def __getitem__(self, name):
         return self.models[name]
@@ -113,17 +112,17 @@ def clock(monkeypatch):
         ),
         (
             {"hard": True},
-            [("server large", 8), ("laptop large", 8), ("openrouter large", 10)],
+            [("server large", 6), ("laptop large", 4), ("openrouter large", 4)],
             Line.SORRY,
         ),
         (
             {"photo": PHOTO, "photo_may_leave_home": True},
-            [("server vision", 10), ("laptop vision", 10), ("openrouter vision", 12)],
+            [("server vision", 7), ("laptop vision", 6), ("openrouter vision", 6)],
             Line.CANT_TELL,
         ),
         (
             {"photo": PHOTO},
-            [("server vision", 10), ("laptop vision", 10)],
+            [("server vision", 7), ("laptop vision", 6)],
             Line.MAY_PHOTO_LEAVE,
         ),
         ({"private": True}, [("server large", 8), ("laptop large", 8)], Line.PRIVATE),
@@ -164,7 +163,30 @@ def test_the_claude_plan_comes_last_and_only_for_harder_questions():
         assert world.fails(photo=PHOTO, photo_may_leave_home=True) is Line.CANT_TELL
         assert calls == []
         assert world.ask(hard=True) == "claude"
-        assert calls == [("claude", 20)]
+        assert calls == [("claude", 5)]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {},
+        {"hard": True},
+        {"photo": PHOTO, "photo_may_leave_home": True},
+        {"private": True},
+        {"private": True, "photo": PHOTO},
+    ],
+)
+def test_every_step_fits_in_what_the_loop_can_give(options):
+    world = World()
+    world.router = Router(
+        *world.places, claude_plan=Model("claude plan", world.calls, delay=60)
+    )
+    world.set("delay", 60, *HOME, "openrouter")
+    with world.router:
+        world.fails(**options)
+    # The loop gives up after 25 s. Turning speech into text and the answer into
+    # its first sound needs some of that.
+    assert sum(it[1] for it in world.calls) + router.CHECK_SECONDS <= 20
 
 
 def test_the_callers_time_limit_covers_all_routes(world):
@@ -184,6 +206,33 @@ def test_a_model_that_ignores_its_time_limit_is_left_behind(world):
     assert world.fails(timeout=0.3) is Line.SORRY
     assert time.monotonic() - started < 1
     stuck.set()
+
+
+def test_a_route_cut_short_by_the_caller_is_not_skipped(world):
+    answer = world["server small"].answer
+    stuck = Event()
+    world["server small"].answer = lambda *_, **__: stuck.wait(30)
+    world.fails(timeout=0.2)
+    world["server small"].answer = answer
+    assert world.ask() == "server small"
+    stuck.set()
+
+
+def test_a_route_that_breaks_while_time_is_short_is_still_skipped(world):
+    def fail(*_, **__):
+        raise Unavailable("broken")
+
+    world["server small"].answer = fail
+    assert world.ask(timeout=2) == "laptop small"
+    del world["server small"].answer
+    assert world.ask() == "laptop small"
+
+
+def test_a_check_cut_short_by_the_caller_says_nothing_about_the_computer(world):
+    world.set("asleep", True, *HOME, "openrouter")
+    assert world.fails(timeout=0.05) is Line.SORRY
+    world.set("asleep", False, *HOME, "openrouter")
+    assert world.ask() == "server small"
 
 
 # Sleep and health checks
@@ -250,6 +299,28 @@ def test_home_computers_are_checked_again_and_again(monkeypatch):
     assert world["laptop small"].checks == after
 
 
+def test_a_computer_that_is_never_ready_is_logged_once(monkeypatch, caplog):
+    monkeypatch.setattr(router, "CHECK_EVERY", 0.02)
+    calls = []
+    server = Place("server", small=Model("server small", calls))
+    server.small.broken = True
+    with Router(server, Place("laptop"), Place("openrouter")):
+        deadline = time.monotonic() + 5
+        while server.small.checks < 4:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+    assert caplog.text.count("server is not ready") == 1
+    assert "laptop" not in caplog.text  # It has no models, so there is none.
+
+
+def test_routes_skipped_for_a_recent_failure_are_not_called_unreachable(world):
+    world.set("delay", 60, *HOME, "openrouter")
+    assert world.fails() is Line.SORRY
+    world.calls.clear()
+    assert world.fails() is Line.SORRY
+    assert world.calls == []
+
+
 def test_a_failed_route_is_skipped_for_60_seconds(world, clock):
     world["server small"].delay = 60
     assert world.ask() == "laptop small"
@@ -258,7 +329,7 @@ def test_a_failed_route_is_skipped_for_60_seconds(world, clock):
     clock.ahead = 59
     assert world.ask() == "laptop small"
     assert world.ask(hard=True) == "server large"  # Another route
-    assert world.calls == [("laptop small", 3), ("server large", 8)]
+    assert world.calls == [("laptop small", 3), ("server large", 6)]
     clock.ahead = 61
     assert world.ask() == "server small"
 
@@ -275,10 +346,19 @@ def test_an_unexpected_error_moves_on_and_its_text_is_not_logged(world, caplog):
 
 def test_check(world):
     world.router.check()
-    world.set("broken", True, *HOME, "openrouter")
-    world.fails()
+    world.set("asleep", True, *HOME)
+    world.router.check()
+    world.set("asleep", True, "openrouter")
+    started = time.monotonic()
     with pytest.raises(Unavailable):
-        Router(Place("server"), Place("laptop"), Place("openrouter")).check()
+        world.router.check()
+    assert time.monotonic() - started < 1
+
+
+def test_check_counts_places_with_only_a_large_model():
+    server = Place("server", large=Model("server large", []))
+    with Router(server, Place("laptop"), Place("openrouter")) as made:
+        made.check()
 
 
 # Photos and private questions
@@ -368,6 +448,16 @@ def test_a_photo_stays_home_over_real_connections(monkeypatch):
 def test_a_paid_model_in_the_settings_stops_the_raven_from_starting(size):
     with pytest.raises(ValueError, match="not a free"):
         router_from({"OPENROUTER_API_KEY": KEY, f"OPENROUTER_{size}_MODEL": "a/paid"})
+
+
+def test_a_missing_token_is_named():
+    with pytest.raises(ValueError, match="LAPTOP_AI_TOKEN"):
+        router_from({"LAPTOP_AI_URL": "http://127.0.0.1"})
+
+
+def test_a_wrong_address_is_named():
+    with pytest.raises(ValueError, match="SERVER_AI_URL"):
+        router_from({"SERVER_AI_URL": "nonsense", "SERVER_AI_TOKEN": KEY})
 
 
 def test_without_a_key_openrouter_is_not_used(monkeypatch):
