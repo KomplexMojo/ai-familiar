@@ -36,6 +36,7 @@ There is no real sound or AI in it.
 | `sim.py` | A simulator for each one |
 | `drivers.py` | A stub for each real driver, to be filled in later |
 | `protocol.py`, `server.py` | The two ends of the [speech protocol](docs/protocol.md) |
+| `worker.py`, `engines.py` | The [speech worker](docs/worker.md), which runs on a home computer |
 | `chat.py` | The AI models on the home computers and on OpenRouter |
 | `router.py` | The [router](docs/router.md), which chooses the AI that answers |
 
@@ -54,6 +55,9 @@ scripts/scan-secrets.sh          # scan the git history for secrets
 scripts/test-secret-scan.sh      # check that the scan catches a fake key
 ```
 
+CI also runs the real speech engines on Linux and macOS. To do that here, set up the
+[speech worker](docs/worker.md), then run `TEST_REAL_SPEECH=1 pytest`.
+
 The two scan scripts need Go, which builds the pinned scanner
 ([gitleaks](https://github.com/gitleaks/gitleaks)).
 
@@ -67,6 +71,6 @@ Only [`.env.example`](.env.example) is tracked.
 
 [MIT](LICENSE). The models in `src/familiar/models` are under the
 [Apache License 2.0](src/familiar/models/LICENSE), and the test clips have
-[their own terms](tests/clips/README.md). Speech output is planned to use
-[espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3.0), run as a separate
-program. It is not included here.
+[their own terms](tests/clips/README.md). The speech worker uses
+[espeak-ng](https://github.com/espeak-ng/espeak-ng) (GPL-3.0), which comes inside
+sherpa-onnx. It runs only on the home computers and is not included here.

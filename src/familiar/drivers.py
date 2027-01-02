@@ -1,13 +1,11 @@
 """Stubs for the real drivers. Nothing here works yet.
 
-The drivers for the AI models and the speech detector are built: see `chat.py` and
-`hearing.py`.
+The other drivers are built: the speech engines in `engines.py`, the AI models in
+`chat.py` and the speech detector in `hearing.py`.
 
 To build one, fill in its methods and add it next to its simulator in
 `tests/test_contract.py`, so the tests the simulator passes also run on it.
 """
-
-from collections.abc import Iterable, Iterator
 
 from familiar.interfaces import (
     Battery,
@@ -17,8 +15,6 @@ from familiar.interfaces import (
     Lights,
     Microphone,
     Speaker,
-    SpeechToText,
-    TextToSpeech,
 )
 
 NOT_BUILT = "this driver is not built yet"
@@ -66,24 +62,4 @@ class LightsDriver(Lights):
 
 class BatteryDriver(Battery):
     def read(self) -> BatteryReading:
-        raise NotImplementedError(NOT_BUILT)
-
-
-class SpeechToTextDriver(SpeechToText):
-    """The speech-to-text engine, which runs on the computer, not in the raven."""
-
-    def check(self) -> None:
-        raise NotImplementedError(NOT_BUILT)
-
-    def transcribe(self, pieces: Iterable[bytes]) -> str:
-        raise NotImplementedError(NOT_BUILT)
-
-
-class TextToSpeechDriver(TextToSpeech):
-    """The text-to-speech engine, which runs on the computer, not in the raven."""
-
-    def check(self) -> None:
-        raise NotImplementedError(NOT_BUILT)
-
-    def speak(self, text: str) -> Iterator[bytes]:
         raise NotImplementedError(NOT_BUILT)
